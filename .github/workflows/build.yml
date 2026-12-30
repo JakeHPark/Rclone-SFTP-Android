@@ -1,0 +1,101 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: native/go.mod
+          cache-dependency-path: native/go.sum
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: 'platforms;android-36 build-tools;36.0.0 ndk;28.2.13676358'
+      - name: Build APK
+        run: |
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
+          ./gradlew --no-daemon :app:assembleRelease :app:lintRelease
+      - name: Verify packaged SFTP executable
+        run: |
+          set -euo pipefail
+          unzip -p app/build/outputs/apk/release/app-release-unsigned.apk lib/arm64-v8a/librclone.so > rclone-android
+          readelf -h rclone-android | grep -E 'Machine: +AArch64'
+      - name: Verify release version
+        if: github.ref_type == 'tag'
+        run: |
+          set -euo pipefail
+          badging=$("$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging app/build/outputs/apk/release/app-release-unsigned.apk)
+          version=$(sed -n "s/^package: .* versionName='\([^']*\)'.*/\1/p" <<< "$badging")
+          if [[ ! "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ || "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "Release tag $GITHUB_REF_NAME must match versionName $version as vMAJOR.MINOR.PATCH"
+            exit 1
+          fi
+      - name: Sign release APK
+        if: github.ref == 'refs/heads/main' || github.ref_type == 'tag'
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          : "${ANDROID_KEYSTORE_BASE64:?Missing ANDROID_KEYSTORE_BASE64}"
+          : "${ANDROID_KEYSTORE_PASSWORD:?Missing ANDROID_KEYSTORE_PASSWORD}"
+          : "${ANDROID_KEY_ALIAS:?Missing ANDROID_KEY_ALIAS}"
+          : "${ANDROID_KEY_PASSWORD:?Missing ANDROID_KEY_PASSWORD}"
+          keystore="$(mktemp "$RUNNER_TEMP/rclone-signing.XXXXXX")"
+          trap 'rm -f -- "$keystore"' EXIT
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$keystore"
+
+          apksigner="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          apk_dir=app/build/outputs/apk/release
+          signed="$apk_dir/rclone-sftp-android-release.apk"
+          "$apksigner" sign --ks "$keystore" --ks-key-alias "$ANDROID_KEY_ALIAS" \
+            --ks-pass env:ANDROID_KEYSTORE_PASSWORD --key-pass env:ANDROID_KEY_PASSWORD \
+            --v4-signing-enabled false --out "$signed" "$apk_dir/app-release-unsigned.apk"
+          "$apksigner" verify "$signed"
+      - uses: actions/upload-artifact@v7
+        if: github.ref == 'refs/heads/main' || github.ref_type == 'tag'
+        with:
+          archive: false
+          path: app/build/outputs/apk/release/rclone-sftp-android-release.apk
+          if-no-files-found: error
+
+  publish:
+    if: github.ref_type == 'tag'
+    needs: apk
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/download-artifact@v8
+        with:
+          name: rclone-sftp-android-release.apk
+      - name: Publish the signed APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          title=$(git for-each-ref --format='%(subject)' "refs/tags/$GITHUB_REF_NAME")
+          notes="$RUNNER_TEMP/release-notes.md"
+          git for-each-ref --format='%(contents)' "refs/tags/$GITHUB_REF_NAME" > "$notes"
+          gh release create "$GITHUB_REF_NAME" rclone-sftp-android-release.apk \
+            --verify-tag --title "${title:-$GITHUB_REF_NAME}" --notes-file "$notes"

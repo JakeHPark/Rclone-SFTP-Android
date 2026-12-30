@@ -1,0 +1,70 @@
+import javax.inject.Inject
+import org.gradle.process.ExecOperations
+
+plugins {
+    id "com.android.application"
+}
+
+android {
+    namespace = "me.jakepark.rclonesftp"
+    compileSdk = 36
+
+    defaultConfig {
+        applicationId = "me.jakepark.rclonesftp"
+        minSdk = 30
+        targetSdk = 36
+        versionCode = 4
+        versionName = "1.0.0"
+        ndk {
+            abiFilters += "arm64-v8a"
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    packaging {
+        jniLibs {
+            // Extract the executable to Android's native library directory.
+            useLegacyPackaging = true
+            keepDebugSymbols += "**/librclone.so"
+        }
+    }
+}
+
+dependencies {
+    implementation "androidx.core:core:1.17.0"
+}
+
+abstract class BuildRclone extends DefaultTask {
+    @InputDirectory
+    @PathSensitive(PathSensitivity.RELATIVE)
+    abstract DirectoryProperty getNativeSources()
+
+    @OutputDirectory
+    abstract DirectoryProperty getOutputDirectory()
+
+    @Inject
+    abstract ExecOperations getExecOperations()
+
+    @TaskAction
+    void buildBinary() {
+        def source = nativeSources.get().asFile
+        def binary = outputDirectory.file("arm64-v8a/librclone.so").get().asFile
+        execOperations.exec {
+            workingDir(source)
+            commandLine("bash", "build-android.sh", binary.absolutePath)
+        }
+    }
+}
+
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        def rclone = tasks.register("build${variant.name.capitalize()}Rclone", BuildRclone) {
+            nativeSources.set(rootProject.layout.projectDirectory.dir("native"))
+        }
+        variant.sources.jniLibs.addGeneratedSourceDirectory(rclone) { it.outputDirectory }
+    }
+}
