@@ -43,6 +43,18 @@ network interfaces, so use a trusted network and a unique password. The app
 stores the password and generated SSH host keys in its private storage. A server previously using
 the same address and port will have a different SSH host key.
 
+## Write caching
+
+The server uses `--vfs-cache-mode writes` so clients can reopen and modify
+partially written files. This lets Firefox save downloads to the phone
+through KDE's KIO-FUSE mount, which reopens the download's `.part` file
+while writing it.
+
+Writes are staged in the app's private storage on the phone before rclone
+copies them into the shared folder. This uses temporary disk space and can
+delay when a completed write appears in the shared folder. Read-only
+transfers bypass the write cache.
+
 ## Updates
 
 The app checks [GitHub Releases][releases] when opened, at most once a day.

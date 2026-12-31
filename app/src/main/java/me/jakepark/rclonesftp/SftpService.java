@@ -224,7 +224,8 @@ public final class SftpService extends Service {
                         new File(getApplicationInfo().nativeLibraryDir, "librclone.so").getPath(),
                         "serve", "sftp", folder.getPath(), "--addr", ":" + settings.port(),
                         "--user", settings.username(), "--authorized-keys", "/dev/null",
-                        "--config", "/dev/null", "--cache-dir", cache.getPath(), "--log-level", "NOTICE");
+                        "--config", "/dev/null", "--cache-dir", cache.getPath(),
+                        "--vfs-cache-mode", "writes", "--log-level", "NOTICE");
                 command.environment().put("RCLONE_PASS", settings.password());
                 command.environment().put("HOME", getFilesDir().getPath());
                 command.environment().put("TMPDIR", getCacheDir().getPath());
