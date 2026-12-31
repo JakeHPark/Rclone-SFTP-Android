@@ -225,7 +225,8 @@ public final class SftpService extends Service {
                         "serve", "sftp", folder.getPath(), "--addr", ":" + settings.port(),
                         "--user", settings.username(), "--authorized-keys", "/dev/null",
                         "--config", "/dev/null", "--cache-dir", cache.getPath(),
-                        "--vfs-cache-mode", "writes", "--log-level", "NOTICE");
+                        "--vfs-cache-mode", "writes", "--vfs-write-back", "0s",
+                        "--log-level", "NOTICE");
                 command.environment().put("RCLONE_PASS", settings.password());
                 command.environment().put("HOME", getFilesDir().getPath());
                 command.environment().put("TMPDIR", getCacheDir().getPath());

@@ -52,10 +52,10 @@ The server uses `--vfs-cache-mode writes` so clients can reopen and modify
 partially written files. This lets desktop browsers like Firefox save downloads
 to the phone directly, which reopens the download's `.part` file while writing it.
 
-Writes are staged in the app's private storage on the phone before rclone
-copies them into the shared folder. This uses temporary disk space and can
-delay when a completed write appears in the shared folder. Read-only
-transfers bypass the write cache.
+Writes are staged in the app's private storage on the phone. With
+`--vfs-write-back 0s`, rclone queues them for the shared folder as soon as
+the file closes. The cache still uses temporary disk space. Read-only
+transfers bypass it.
 
 ## Updates
 
