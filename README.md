@@ -46,9 +46,8 @@ the same address and port will have a different SSH host key.
 ## Write caching
 
 The server uses `--vfs-cache-mode writes` so clients can reopen and modify
-partially written files. This lets Firefox save downloads to the phone
-through KDE's KIO-FUSE mount, which reopens the download's `.part` file
-while writing it.
+partially written files. This lets desktop browsers like Firefox save downloads
+to the phone directly, which reopens the download's `.part` file while writing it.
 
 Writes are staged in the app's private storage on the phone before rclone
 copies them into the shared folder. This uses temporary disk space and can
