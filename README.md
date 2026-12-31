@@ -45,6 +45,9 @@ the same address and port will have a different SSH host key.
 
 ## Write caching
 
+The bundled rclone supports opening the same SFTP file for both reading and
+writing.
+
 The server uses `--vfs-cache-mode writes` so clients can reopen and modify
 partially written files. This lets desktop browsers like Firefox save downloads
 to the phone directly, which reopens the download's `.part` file while writing it.
@@ -67,7 +70,8 @@ time, you may also need to allow installs from Rclone SFTP in Android settings.
 
 Use JDK 21, Go 1.26 or newer, Android SDK 36 and NDK `28.2.13676358`. Set
 `ANDROID_HOME` to your SDK directory. Set `ANDROID_NDK_HOME` if the NDK
-is installed somewhere else.
+is installed somewhere else. The native build applies the bundled SFTP patch
+with `patch`.
 
 ```sh
 ./gradlew :app:assembleRelease

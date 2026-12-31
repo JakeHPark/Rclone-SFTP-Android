@@ -17,7 +17,7 @@ fi
 
 cd -- "$(dirname -- "$0")"
 mkdir -p -- "$(dirname -- "$out")"
-GOOS=android GOARCH=arm64 CGO_ENABLED=1 CC="$cc" go build \
-  -mod=readonly -trimpath -buildmode=pie \
+GOOS=android GOARCH=arm64 CGO_ENABLED=1 CC="$cc" bash build-rclone.sh \
+  -trimpath -buildmode=pie \
   -ldflags='-s -w -extldflags=-Wl,-z,max-page-size=16384' \
-  -o "$out" .
+  -o "$out"

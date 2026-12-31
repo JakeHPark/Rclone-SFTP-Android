@@ -1,0 +1,43 @@
+--- a/cmd/serve/sftp/handler.go
++++ b/cmd/serve/sftp/handler.go
+@@ -63,18 +63,26 @@
+ 
+ func (v vfsHandler) Fileread(r *sftp.Request) (ra io.ReaderAt, err error) {
+ 	defer recoverPanic(&err)
+-	file, err := v.OpenFile(r.Filepath, os.O_RDONLY, 0777)
++	file, err := v.VFS.OpenFile(r.Filepath, os.O_RDONLY, 0777)
+ 	if err != nil {
+ 		return nil, err
+ 	}
+ 	return recoveringHandle{file}, nil
+ }
+ 
+-func (v vfsHandler) Filewrite(r *sftp.Request) (wa io.WriterAt, err error) {
+-	defer recoverPanic(&err)
+-	// Respect the flags requested in the SFTP OPEN packet
++func (v vfsHandler) Filewrite(r *sftp.Request) (io.WriterAt, error) {
++	return v.openForWrite(r, os.O_WRONLY)
++}
++
++// OpenFile implements sftp.OpenFileWriter for handles that need both reads and writes.
++func (v vfsHandler) OpenFile(r *sftp.Request) (sftp.WriterAtReaderAt, error) {
++	return v.openForWrite(r, os.O_RDWR)
++}
++
++func (v vfsHandler) openForWrite(r *sftp.Request, flags int) (handle sftp.WriterAtReaderAt, err error) {
++	defer recoverPanic(&err)
++	// Respect the flags requested in the SFTP OPEN packet.
+ 	p := r.Pflags()
+-	flags := os.O_WRONLY
+ 	if p.Append {
+ 		flags |= os.O_APPEND
+ 	}
+@@ -87,7 +95,7 @@
+ 	if p.Excl {
+ 		flags |= os.O_EXCL
+ 	}
+-	file, err := v.OpenFile(r.Filepath, flags, 0777)
++	file, err := v.VFS.OpenFile(r.Filepath, flags, 0777)
+ 	if err != nil {
+ 		return nil, err
+ 	}
